@@ -1,4 +1,6 @@
 import { pool } from '../db.js';
+// 1. Importamos la librería de encriptación arriba de todo
+import bcrypt from 'bcryptjs';
 
 export const getAllUsers = async () => {
     const result = await pool.query('SELECT * FROM doc.usuarios');
@@ -10,16 +12,23 @@ export const getUsersByEmail = async (email) => {
     return result.rows[0];
 };
 
-// Asegúrate de tener esta función:
+// 2. MODIFICAMOS ESTA FUNCIÓN para encriptar la contraseña antes de guardarla
 export const createUser = async (userData) => {
     const { nombre, email, password } = userData;
+    
+    // Generamos una "sal" (texto aleatorio para hacer la encriptación más fuerte)
+    const salt = await bcrypt.genSalt(10);
+    // Encriptamos la contraseña mezclándola con la sal
+    const hashedPassword = await bcrypt.hash(password, salt);
+    
+    // Guardamos en la BD, ¡pero pasamos 'hashedPassword' en lugar de 'password'!
     const result = await pool.query(
         'INSERT INTO doc.usuarios (nombre, email, password) VALUES ($1, $2, $3) RETURNING *',
-        [nombre, email, password]
+        [nombre, email, hashedPassword] 
     );
     return result.rows[0];
 };
-// Paso 14: Actualizar usuario
+
 export const updateUserInfo = async (id, userData) => {
     const { nombre, email, password } = userData;
     const result = await pool.query(
@@ -29,7 +38,6 @@ export const updateUserInfo = async (id, userData) => {
     return result.rows[0];
 };
 
-// Paso 15: Eliminar usuario
 export const deleteUserInfo = async (id) => {
     const result = await pool.query('DELETE FROM doc.usuarios WHERE id = $1 RETURNING *', [id]);
     return result.rows[0];
